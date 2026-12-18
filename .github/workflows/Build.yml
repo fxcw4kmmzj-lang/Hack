@@ -40,14 +40,21 @@ jobs:
               exit 1
             fi
           else
-            mapfile -t ZIP_FILES < <(find . -type f -name '*.zip' ! -name '*-artifact.zip' | sort)
-            if [[ "${#ZIP_FILES[@]}" -ne 1 ]]; then
-              echo "Expected exactly one project ZIP; found ${#ZIP_FILES[@]}." >&2
-              printf '%s\n' "${ZIP_FILES[@]:-No ZIP files found}"
+            ZIP_LIST="$RUNNER_TEMP/project-zips.txt"
+            find . -type f -name '*.zip' ! -name '*-artifact.zip' > "$RUNNER_TEMP/project-zips.raw"
+            sort "$RUNNER_TEMP/project-zips.raw" > "$ZIP_LIST" || true
+            ZIP_COUNT="$(wc -l < "$ZIP_LIST" | tr -d '[:space:]')"
+            if [[ "${ZIP_COUNT}" -ne 1 ]]; then
+              echo "Expected exactly one project ZIP; found ${ZIP_COUNT}." >&2
+              if [[ "${ZIP_COUNT}" -gt 0 ]]; then
+                cat "$ZIP_LIST"
+              else
+                echo "No ZIP files found"
+              fi
               echo "Set project_zip in workflow_dispatch when the repository contains multiple ZIPs."
               exit 1
             fi
-            ZIP_PATH="${ZIP_FILES[0]}"
+            ZIP_PATH="$(head -n 1 "$ZIP_LIST")"
           fi
 
           echo "Using project archive: ${ZIP_PATH}"
